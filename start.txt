@@ -1,0 +1,1 @@
+cd Group11_simulation && source .venv/bin/activate && uvicorn execution.app:app --port 8000

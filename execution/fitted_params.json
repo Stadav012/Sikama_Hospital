@@ -1,0 +1,62 @@
+{
+  "data_source": "Kaggle ED Triage Application (data.csv)",
+  "data_rows": 1055,
+  "treatment_fraction": 0.2,
+  "acuity_mix": {
+    "Red": 0.0152,
+    "Orange": 0.1488,
+    "Yellow": 0.3763,
+    "Green": 0.4531,
+    "Blue": 0.0066
+  },
+  "mean_patients_per_hour": 7.59,
+  "triage_time_mean": 5.88,
+  "service_distributions": {
+    "Red": {
+      "dist": "expon",
+      "params": [
+        11.2,
+        51.25
+      ]
+    },
+    "Orange": {
+      "dist": "lognorm",
+      "params": [
+        0.450568,
+        -37.305932,
+        109.04701
+      ]
+    },
+    "Yellow": {
+      "dist": "lognorm",
+      "params": [
+        0.7064,
+        -4.502255,
+        58.726226
+      ]
+    },
+    "Green": {
+      "dist": "lognorm",
+      "params": [
+        0.929551,
+        -0.784851,
+        31.724975
+      ]
+    },
+    "Blue": {
+      "dist": "expon",
+      "params": [
+        35.0,
+        222.285714
+      ]
+    }
+  },
+  "weekday_staffing": {
+    "triage_nurses": 3,
+    "treatment_bays": 12
+  },
+  "weekend_staffing": {
+    "triage_nurses": 2,
+    "treatment_bays": 8
+  }
+}

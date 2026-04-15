@@ -1,0 +1,205 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Sikaman Hospital ED Simulation</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;600&family=DM+Sans:wght@400;500;700&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="/static/css/style.css">
+</head>
+<body>
+  <div class="app">
+    <!-- Sidebar -->
+    <aside class="sidebar" id="sidebar">
+      <div class="sidebar-header">
+        <h1>Sikaman Hospital</h1>
+        <p class="sub">Emergency Department DES &mdash; Afrisia</p>
+      </div>
+
+      <div class="controls-scroll">
+        <section class="cg">
+          <h3>Staffing Preset</h3>
+          <select id="staffing_select">
+            <option value="weekday" selected>Weekday</option>
+            <option value="weekend">Weekend</option>
+          </select>
+        </section>
+
+        <section class="cg">
+          <h3>Staffing</h3>
+          <label>Triage Nurses
+            <div class="sr"><input type="range" id="triage_nurses" min="1" max="10" value="3"><span id="triage_nurses_v">3</span></div>
+          </label>
+          <label>Treatment Bays
+            <div class="sr"><input type="range" id="treatment_bays" min="2" max="30" value="12"><span id="treatment_bays_v">12</span></div>
+          </label>
+        </section>
+
+        <section class="cg">
+          <h3>Policy</h3>
+          <select id="policy_select">
+            <option value="base">Base (single queue)</option>
+            <option value="fast_track">Fast Track (Green separate)</option>
+            <option value="split_flow">Split Flow (Yellow+Green separate)</option>
+          </select>
+        </section>
+
+        <section class="cg">
+          <h3>Arrivals</h3>
+          <label>Patients / hour (data mean: 7.6)
+            <div class="sr"><input type="range" id="mean_rate" min="2" max="20" value="7.5" step="0.5"><span id="mean_rate_v">7.5</span></div>
+          </label>
+          <label>Peak hour
+            <div class="sr"><input type="range" id="peak_hour" min="0" max="23" value="17"><span id="peak_hour_v">17:00</span></div>
+          </label>
+        </section>
+
+        <section class="cg">
+          <h3>Duration</h3>
+          <label>Sim hours
+            <div class="sr"><input type="range" id="sim_hours" min="4" max="48" value="24"><span id="sim_hours_v">24</span></div>
+          </label>
+        </section>
+
+        <section class="cg">
+          <h3>Randomness</h3>
+          <label>Random seed
+            <input type="number" id="random_seed" value="42" step="1">
+          </label>
+          <p class="field-hint">Same settings and seed reproduce the same run. Change the seed for a different random sample (arrival times, acuity draws, service times).</p>
+        </section>
+      </div>
+
+      <button class="run-btn" id="runBtn">Run Simulation</button>
+    </aside>
+
+    <!-- Mobile toggle -->
+    <button class="sidebar-toggle" id="sidebarToggle">&#9776;</button>
+
+    <!-- Main area -->
+    <main class="main">
+      <!-- Welcome -->
+      <div class="welcome" id="welcome">
+        <h2>Sikaman Hospital &mdash; Emergency Department Simulation</h2>
+        <p class="welcome-desc">Discrete-event simulation of patient flow: <strong>Arrivals &rarr; Triage &rarr; Treatment &rarr; Discharge / Admit</strong></p>
+        <div class="welcome-details">
+          <p><strong>Data source:</strong> Kaggle ED Triage Application dataset (1,055 records). Acuity mix, arrival rates, triage durations, and service-time distributions are all fitted from this data via MLE + KS goodness-of-fit.</p>
+          <p><strong>Arrival model:</strong> Inhomogeneous Poisson process &mdash; a Gaussian hourly rate curve (peak at 17:00, &sigma; = 4h) scaled to the dataset&rsquo;s mean arrival rate (~7.6 pts/hr). Each hour&rsquo;s rate drives exponential inter-arrival times.</p>
+          <p><strong>Acuity per patient:</strong> The <em>mix</em> (what fraction are Red, Orange, &hellip;) is fixed from the fitted data. Each arrival&rsquo;s acuity is <em>randomly drawn</em> from that mix &mdash; not a repeating sequence. Change the random seed to get a different sample while keeping the same long-run proportions.</p>
+          <p><strong>Triage:</strong> Pre-emptive priority (SATS: Red &gt; Orange &gt; Yellow &gt; Green &gt; Blue). Higher-acuity patients interrupt lower-acuity triage.</p>
+          <p><strong>Treatment:</strong> Priority queue for bays. <strong>Treatment bays</strong> is the total ED bay count. For Fast Track or Split Flow, about one-third of those bays are reserved for the fast pool; the rest are main bays (not extra bays on top). Three policies: Base (single pool), Fast Track (Green in fast pool), Split Flow (Yellow+Green in fast pool).</p>
+          <p><strong>Staffing:</strong> Weekday (3 nurses / 12 bays) vs Weekend (2 nurses / 8 bays), or custom values.</p>
+        </div>
+        <p style="margin-top:12px;color:var(--muted)">Configure parameters and click <strong>Run Simulation</strong> to start.</p>
+      </div>
+
+      <!-- Loading -->
+      <div class="loading hidden" id="loading">
+        <div class="spinner"></div>
+        <p>Computing simulation...</p>
+      </div>
+
+      <!-- Simulation view -->
+      <div class="sim-view hidden" id="simView">
+        <!-- Playback bar -->
+        <div class="playback">
+          <div class="pb-controls">
+            <button id="resetBtn" title="Reset">&#9198;</button>
+            <button id="playBtn" title="Play/Pause">&#9654;</button>
+          </div>
+          <div class="pb-speed">
+            <button data-speed="2" class="spd">Slow</button>
+            <button data-speed="6" class="spd active">1x</button>
+            <button data-speed="16" class="spd">Fast</button>
+            <button data-speed="48" class="spd">Faster</button>
+            <button data-speed="120" class="spd">Max</button>
+          </div>
+          <div class="pb-clock">
+            <span id="simClock">00:00</span>
+            <div class="pb-bar"><div class="pb-fill" id="pbFill"></div></div>
+          </div>
+        </div>
+
+        <!-- Canvas -->
+        <div class="canvas-wrap" id="canvasWrap">
+          <canvas id="simCanvas"></canvas>
+        </div>
+
+        <!-- Live stats -->
+        <div class="stats-bar">
+          <div class="stat"><span class="sl">Arrived</span><span class="sv" id="s_arrived">0</span></div>
+          <div class="stat"><span class="sl">Triage Q</span><span class="sv" id="s_triageq">0</span></div>
+          <div class="stat"><span class="sl">In Triage</span><span class="sv" id="s_intriage">0</span></div>
+          <div class="stat"><span class="sl">Bay Q</span><span class="sv" id="s_bayq">0</span></div>
+          <div class="stat"><span class="sl">In Treatment</span><span class="sv" id="s_intreat">0</span></div>
+          <div class="stat st-good"><span class="sl">Discharged</span><span class="sv" id="s_discharged">0</span></div>
+          <div class="stat st-good"><span class="sl">Admitted</span><span class="sv" id="s_admitted">0</span></div>
+          <div class="stat st-bad"><span class="sl">LWBS</span><span class="sv" id="s_lwbs">0</span></div>
+          <div class="stat st-gray"><span class="sl">DOA</span><span class="sv" id="s_doa">0</span></div>
+        </div>
+
+        <!-- Legend -->
+        <div class="legend">
+          <span><i class="dot" style="background:#e5524a"></i>Red (Critical)</span>
+          <span><i class="dot" style="background:#f59e42"></i>Orange (Emergency)</span>
+          <span><i class="dot" style="background:#f5d442"></i>Yellow (Urgent)</span>
+          <span><i class="dot" style="background:#42c97a"></i>Green (Routine)</span>
+          <span><i class="dot" style="background:#5b8def"></i>Blue (DOA)</span>
+          <span class="legend-lwbs"><i class="dot dot-x" style="background:#888"></i>LWBS (Left Without Being Seen)</span>
+        </div>
+
+        <!-- KPI Results Panel (shown after sim completes) -->
+        <div class="kpi-panel hidden" id="kpiPanel">
+          <h3>Simulation Results &mdash; Key Performance Indicators</h3>
+          <div class="kpi-grid">
+            <div class="kpi-card">
+              <span class="kpi-label">Total Patients</span>
+              <span class="kpi-value" id="kpi_total">—</span>
+            </div>
+            <div class="kpi-card kpi-bad">
+              <span class="kpi-label">LWBS Rate</span>
+              <span class="kpi-value" id="kpi_lwbs">—</span>
+            </div>
+            <div class="kpi-card">
+              <span class="kpi-label">Mean Door-to-Doctor (min)</span>
+              <span class="kpi-value" id="kpi_dtd">—</span>
+            </div>
+            <div class="kpi-card">
+              <span class="kpi-label">P(DTD &gt; 30 min)</span>
+              <span class="kpi-value" id="kpi_p30">—</span>
+            </div>
+            <div class="kpi-card">
+              <span class="kpi-label">Nurse Utilisation</span>
+              <span class="kpi-value" id="kpi_nurse_util">—</span>
+            </div>
+            <div class="kpi-card">
+              <span class="kpi-label">Bay Utilisation</span>
+              <span class="kpi-value" id="kpi_bay_util">—</span>
+            </div>
+          </div>
+
+          <h4>Per-Acuity Breakdown</h4>
+          <table class="kpi-table" id="kpiAcuityTable">
+            <thead>
+              <tr>
+                <th>Acuity</th>
+                <th>Count</th>
+                <th>LWBS</th>
+                <th>Mean DTD (min)</th>
+                <th>Admitted</th>
+                <th>Discharged</th>
+              </tr>
+            </thead>
+            <tbody></tbody>
+          </table>
+
+          <div class="kpi-config-summary" id="kpiConfigSummary"></div>
+        </div>
+      </div>
+    </main>
+  </div>
+
+  <script src="/static/js/app.js"></script>
+</body>
+</html>
